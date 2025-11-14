@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tic Tac Toe — Kurdishrambow</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#071022; --card:#0d1624; --accent1:#66f0ff; --accent2:#ff6fe8; --neon:#98ff8a;
+ --muted:rgba(255,255,255,0.62);
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;}
+html,body{height:100%;margin:0;background:
+ radial-gradient(700px 300px at 10% 10%, rgba(102,240,255,0.04), transparent 10%),
+ radial-gradient(600px 240px at 90% 90%, rgba(255,111,232,0.03), transparent 10%),
+ var(--bg); color:#eaf6ff;}
+.container{max-width:600px;margin:24px auto;padding:18px;display:grid;grid-template-columns:1fr;gap:18px;}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px;box-shadow:0 10px 40px rgba(2,6,18,0.6);}
+.header{display:flex;gap:12px;align-items:center;}
+.logo{width:60px;height:60px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#041022;}
+.title{font-weight:800;}
+.owner{margin-left:auto;background:rgba(255,255,255,0.02);padding:8px 10px;border-radius:999px;font-weight:700;color:var(--neon);}
+.board-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:6px;}
+.board{width:360px;height:360px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));position:relative;}
+.cell{background:rgba(255,255,255,0.02);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:900;cursor:pointer;transition:transform .12s,box-shadow .12s;}
+.cell:hover{transform:translateY(-6px);box-shadow:0 20px 40px rgba(0,0,0,0.6);}
+.cell.x{color:var(--accent1);text-shadow:0 8px 30px rgba(102,240,255,0.06);}
+.cell.o{color:var(--accent2);text-shadow:0 8px 30px rgba(255,111,232,0.06);}
+.controls{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;}
+.badge{background:rgba(255,255,255,0.02);padding:8px 10px;border-radius:10px;font-weight:800;cursor:pointer;}
+.small{font-size:13px;color:var(--muted);}
+.win-line{position:absolute;pointer-events:none;border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,0.5);}
+.disabled{opacity:0.4;cursor:not-allowed;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="card header">
+<div class="logo">TTT</div>
+<div>
+<div class="title">Tic Tac Toe</div>
+<div class="small">Offline local + AI demo</div>
+</div>
+<div class="owner">Owner: Kurdishrambow</div>
+</div>
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div>
+<div class="badge">Mode:
+<select id="modeSelect">
+<option value="local">2 Players</option>
+<option value="ai">Player vs AI</option>
+</select>
+</div>
+<div class="badge disabled">Online (Coming Soon)</div>
+</div>
+<div>
+<div class="badge">Round: <span id="roundBadge">1</span></div>
+</div>
+</div>
+<div class="board-wrap">
+<div id="board" class="board"></div>
+<div style="display:flex;justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+<div>
+<div class="badge">Turn: <span id="turn">X</span></div>
+<div class="small" id="status">Ready</div>
+</div>
+<div class="controls">
+<div class="badge">X: <span id="sx">0</span></div>
+<div class="badge">O: <span id="so">0</span></div>
+<div class="badge">T: <span id="st">0</span></div>
+<div class="badge" id="reset">Reset</div>
+<div class="badge" id="newround">New Round</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+// Sounds
+const clickSound = new Audio('https://freesound.org/data/previews/256/256113_3263906-lq.mp3');
+const winSound = new Audio('https://freesound.org/data/previews/276/276031_5121236-lq.mp3'); // victory
+const tieSound = new Audio('https://freesound.org/data/previews/221/221866_4019027-lq.mp3'); // draw
+const loseSound = new Audio('https://freesound.org/data/previews/341/341695_6244412-lq.mp3'); // sad
+// Game state
+let mode='local', board=Array(9).fill(''), current='X', round=1, scores={X:0,O:0,T:0}, active=true, winEl=null;
+const WIN=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const boardEl=document.getElementById('board'), turnEl=document.getElementById('turn'), statusEl=document.getElementById('status');
+const sx=document.getElementById('sx'), so=document.getElementById('so'), st=document.getElementById('st');
+const roundBadge=document.getElementById('roundBadge'), modeSelect=document.getElementById('modeSelect');
+const resetBtn=document.getElementById('reset'), newRoundBtn=document.getElementById('newround');
+// Build board
+function buildBoard(){ boardEl.innerHTML=''; for(let i=0;i<9;i++){ const d=document.createElement('div'); d.className='cell'; d.dataset.i=i; d.addEventListener('click',onCell); boardEl.appendChild(d); } }
+function render(){ for(let i=0;i<9;i++){ const c=boardEl.children[i]; c.textContent=board[i]||''; c.classList.toggle('x',board[i]==='X'); c.classList.toggle('o',board[i]==='O'); } turnEl.textContent=current; sx.textContent=scores.X; so.textContent=scores.O; st.textContent=scores.T; roundBadge.textContent=round; }
+function setStatus(s){ statusEl.textContent=s; }
+function checkWinner(b){ for(const l of WIN){ const [a,b1,c]=l; if(b[a]&&b[a]===b[b1]&&b[a]===b[c]) return {w:b[a],line:l}; } if(b.every(Boolean)) return {w:'T'}; return null; }
+function showWinLine(line){ if(!line) return; const a=boardEl.children[line[0]].getBoundingClientRect(); const c=boardEl.children[line[2]].getBoundingClientRect(); const p=boardEl.getBoundingClientRect(); const cx=(a.left+c.left+a.width)/2 - p.left; const cy=(a.top+c.top+a.height)/2 - p.top; const dx=c.left-a.left,dy=c.top-a.top; const len=Math.hypot(dx,dy)+a.width; const angle=Math.atan2(dy,dx)*180/Math.PI; if(winEl) winEl.remove(); winEl=document.createElement('div'); winEl.className='win-line'; winEl.style.left=(cx-len/2)+'px'; winEl.style.top=(cy-10)+'px'; winEl.style.width=len+'px'; winEl.style.height='20px'; winEl.style.background='linear-gradient(90deg, rgba(102,240,255,0.95), rgba(255,111,232,0.95))'; winEl.style.transform='rotate('+angle+'deg)'; boardEl.appendChild(winEl); }
+function finishCheck(){
+ const r=checkWinner(board);
+ if(r){
+   active=false;
+   if(r.w==='T'){ scores.T++; tieSound.play(); setStatus('Tie!'); }
+   else if(r.w===current){ scores[r.w]++; winSound.play(); setStatus(current+' wins!'); }
+   else{ loseSound.play(); setStatus((current==='X'?'O':'X')+' wins!'); }
+   showWinLine(r.line); render();
+   return true;
+ }
+ return false;
+}
+function onCell(e){ const i=+e.currentTarget.dataset.i; if(!active||board[i]) return; clickSound.play(); board[i]=current; render(); if(finishCheck()) return; current=(current==='X'?'O':'X'); setStatus('Turn: '+current); if(mode==='ai'&&current==='O'){ setTimeout(aiMove,200); } }
+function aiMove(){ const empty=board.map((v,i)=>v?null:i).filter(v=>v!=null); if(empty.length===0) return; const idx=empty[Math.floor(Math.random()*empty.length)]; board[idx]='O'; render(); finishCheck(); current='X'; setStatus('Turn: '+current); }
+resetBtn.addEventListener('click',()=>{ board=Array(9).fill(''); active=true; if(winEl){winEl.remove();winEl=null;} setStatus('Reset'); render(); });
+newRoundBtn.addEventListener('click',()=>{ round++; board=Array(9).fill(''); active=true; current=(round%2===1)?'X':'O'; if(winEl){winEl.remove();winEl=null;} setStatus('Round '+round+' — '+current); render(); });
+modeSelect.addEventListener('change',(e)=>{ mode=e.target.value; board=Array(9).fill(''); active=true; current='X'; if(winEl){winEl.remove();winEl=null;} setStatus('Mode: '+mode); render(); });
+buildBoard(); render(); setStatus('Ready — select mode');
+</script>
+</body>
+</html>
